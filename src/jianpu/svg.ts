@@ -79,9 +79,10 @@ function renderProlong(x: number, centerY: number, key: string): string {
 }
 
 function glyphToSvg(item: LaidOutGlyph, idx: number): string {
-  const { glyph, x, beamGroupId } = item;
+  const { glyph, x, beamGroupId, spacingScale } = item;
   const y = item.y;
   const key = `g${idx}`;
+  const s = spacingScale > 0 ? spacingScale : 1;
 
   if (glyph.kind === "bar") {
     return `<line key="${key}" x1="${x}" y1="${y - 16}" x2="${x}" y2="${y + 16}" stroke="currentColor" stroke-width="1.5" />`;
@@ -109,13 +110,15 @@ function glyphToSvg(item: LaidOutGlyph, idx: number): string {
 
   svg += renderOctaveDots(x, y, octaveDots, underlines, key);
 
+  // Prolong gaps must use spacingScale — otherwise "1 ---" stays left-clustered
+  // while the barline alone is stretched to the slot edge.
+  const prolongStep = 16 * s;
   for (let i = 0; i < prolongs; i++) {
-    const px = x + 16 + i * 16;
+    const px = x + prolongStep * (i + 1);
     svg += renderProlong(px, y, `${key}-p${i}`);
   }
   if (glyph.dotted) {
-    // Augmentation dot beside the note head, vertically centered with digits
-    const dx = x + 11 + prolongs * 16;
+    const dx = x + 11 * s + prolongs * prolongStep;
     svg += `<circle key="${key}-dot" cx="${dx}" cy="${y}" r="2.1" fill="currentColor" />`;
   }
   if (glyph.lyric) {
@@ -142,7 +145,11 @@ function escapeXml(s: string): string {
 }
 
 /** Build full SVG markup string for preview and export */
-export function layoutToSvgMarkup(layout: LayoutResult): string {
+export function layoutToSvgMarkup(
+  layout: LayoutResult,
+  options?: { background?: string | "none" },
+): string {
+  const bg = options?.background ?? "none";
   const parts: string[] = [];
   if (layout.title) {
     parts.push(
@@ -150,22 +157,33 @@ export function layoutToSvgMarkup(layout: LayoutResult): string {
     );
   }
   if (layout.header) {
+    // Align with left page margin
     parts.push(
-      `<text x="40" y="48" font-size="13" font-family="'Source Sans 3', sans-serif" fill="currentColor" opacity="0.7">${escapeXml(layout.header)}</text>`,
+      `<text x="48" y="48" font-size="13" font-family="'Source Sans 3', sans-serif" fill="currentColor" opacity="0.7">${escapeXml(layout.header)}</text>`,
     );
   }
 
   let gi = 0;
   layout.lines.forEach((line, li) => {
+    for (const label of line.measureLabels) {
+      parts.push(
+        `<text key="mn-${li}-${label.text}" x="${label.x}" y="${label.y}" text-anchor="start" dominant-baseline="alphabetic" font-size="11" font-family="'Source Sans 3', sans-serif" fill="currentColor" opacity="0.55">${escapeXml(label.text)}</text>`,
+      );
+    }
     for (const item of line.glyphs) {
       parts.push(glyphToSvg({ ...item, y: line.y }, gi++));
     }
     parts.push(renderBeams(line.beams, `L${li}`));
   });
 
+  const bgRect =
+    bg && bg !== "none"
+      ? `<rect width="100%" height="100%" fill="${bg}"/>`
+      : "";
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" color="#1a1f1c">
-  <rect width="100%" height="100%" fill="#f7f3ea"/>
+  ${bgRect}
   ${parts.join("\n  ")}
 </svg>`;
 }
