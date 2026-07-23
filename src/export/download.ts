@@ -17,20 +17,28 @@ function svgToImage(svgMarkup: string): Promise<HTMLImageElement> {
   });
 }
 
+async function rasterizeTransparent(
+  svgMarkup: string,
+  scale = 2,
+): Promise<HTMLCanvasElement> {
+  const img = await svgToImage(svgMarkup);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, img.naturalWidth * scale);
+  canvas.height = Math.max(1, img.naturalHeight * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unsupported");
+  // Transparent background — do not fill with cream
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 export async function exportPng(
   svgMarkup: string,
   filename: string,
   scale = 2,
 ): Promise<void> {
-  const img = await svgToImage(svgMarkup);
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth * scale;
-  canvas.height = img.naturalHeight * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas unsupported");
-  ctx.fillStyle = "#f7f3ea";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const canvas = await rasterizeTransparent(svgMarkup, scale);
   const a = document.createElement("a");
   a.download = filename.endsWith(".png") ? filename : `${filename}.png`;
   a.href = canvas.toDataURL("image/png");
@@ -41,16 +49,7 @@ export async function exportPdf(
   svgMarkup: string,
   filename: string,
 ): Promise<void> {
-  const img = await svgToImage(svgMarkup);
-  const canvas = document.createElement("canvas");
-  const scale = 2;
-  canvas.width = img.naturalWidth * scale;
-  canvas.height = img.naturalHeight * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas unsupported");
-  ctx.fillStyle = "#f7f3ea";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const canvas = await rasterizeTransparent(svgMarkup, 2);
   const dataUrl = canvas.toDataURL("image/png");
 
   const pdf = new jsPDF({
@@ -67,19 +66,20 @@ export async function exportPdf(
   const w = canvas.width * ratio;
   const h = canvas.height * ratio;
 
-  // Simple single-page fit; if taller, scale to width and add pages
   if (h <= maxH) {
-    pdf.addImage(dataUrl, "PNG", margin, margin, w, h);
+    // Center on page (equal left/right and top/bottom)
+    const x = (pageW - w) / 2;
+    const y = (pageH - h) / 2;
+    pdf.addImage(dataUrl, "PNG", x, y, w, h);
   } else {
-    const sliceH = canvas.height * (maxH / w) * (w / canvas.width);
-    // Use width-fit and paginate by clipping via multiple draws
     const fitW = maxW;
     const fitH = (canvas.height / canvas.width) * fitW;
     const pageContentH = maxH;
     const pages = Math.ceil(fitH / pageContentH);
+    const x = (pageW - fitW) / 2;
     for (let p = 0; p < pages; p++) {
       if (p > 0) pdf.addPage();
-      const srcY = (p * pageContentH) / fitH * canvas.height;
+      const srcY = ((p * pageContentH) / fitH) * canvas.height;
       const srcH = Math.min(
         canvas.height - srcY,
         (pageContentH / fitH) * canvas.height,
@@ -89,6 +89,7 @@ export async function exportPdf(
       sliceCanvas.height = Math.max(1, Math.floor(srcH));
       const sctx = sliceCanvas.getContext("2d");
       if (!sctx) continue;
+      sctx.clearRect(0, 0, sliceCanvas.width, sliceCanvas.height);
       sctx.drawImage(
         canvas,
         0,
@@ -102,9 +103,8 @@ export async function exportPdf(
       );
       const sliceUrl = sliceCanvas.toDataURL("image/png");
       const drawH = (srcH / canvas.width) * fitW;
-      pdf.addImage(sliceUrl, "PNG", margin, margin, fitW, drawH);
+      pdf.addImage(sliceUrl, "PNG", x, margin, fitW, drawH);
     }
-    void sliceH;
   }
 
   pdf.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);

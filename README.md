@@ -2,6 +2,8 @@
 
 Browser-based MusicXML / MIDI → Chinese Jianpu (numbered notation) converter.
 
+**使用说明（本地运行 / 他人如何下载使用）：** [docs/使用说明.md](docs/使用说明.md)
+
 ## Features
 
 - MusicXML & MIDI upload (Sibelius `.sib`: export MusicXML first)

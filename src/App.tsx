@@ -4,7 +4,7 @@ import { findInitialKey, keyLabel } from "./ir/key";
 import { parseMusicXml } from "./parse/musicxml";
 import { parseMidi } from "./parse/midi";
 import { mapPartToJianpu } from "./jianpu/mapper";
-import { layoutJianpu } from "./jianpu/layout";
+import { layoutJianpu, type MeasureNumberMode } from "./jianpu/layout";
 import { layoutToSvgMarkup } from "./jianpu/svg";
 import { exportPdf, exportPng } from "./export/download";
 import {
@@ -21,6 +21,13 @@ import { Preview } from "./ui/Preview";
 function extOf(name: string): string {
   const i = name.lastIndexOf(".");
   return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
+}
+
+/** Default score title = uploaded file name without extension */
+function titleFromFilename(name: string): string {
+  const base = name.replace(/^.*[/\\]/, "");
+  const i = base.lastIndexOf(".");
+  return (i > 0 ? base.slice(0, i) : base).trim() || "jianpu";
 }
 
 function asMessageKey(err: unknown): MessageKey {
@@ -41,6 +48,8 @@ export default function App() {
   const [keySel, setKeySel] = useState<KeySelection>({ tonicPc: 0, mode: "major" });
   const [fileKey, setFileKey] = useState<KeySelection | null>(null);
   const [octaveShift, setOctaveShift] = useState(0);
+  const [measureNumberMode, setMeasureNumberMode] =
+    useState<MeasureNumberMode>("off");
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -64,6 +73,7 @@ export default function App() {
       if (ext === "mid" || ext === "midi") {
         const buf = await file.arrayBuffer();
         const ir = await parseMidi(buf);
+        ir.title = titleFromFilename(file.name);
         const key = findInitialKey(ir);
         setScore(ir);
         setPartId(ir.parts[0]?.id ?? "");
@@ -76,6 +86,7 @@ export default function App() {
       if (ext === "xml" || ext === "musicxml" || file.type.includes("xml")) {
         const text = await file.text();
         const ir = parseMusicXml(text);
+        ir.title = titleFromFilename(file.name);
         const key = findInitialKey(ir);
         setScore(ir);
         setPartId(ir.parts[0]?.id ?? "");
@@ -124,13 +135,19 @@ export default function App() {
 
   const doExportPng = async () => {
     if (!mapped) return;
-    const svg = layoutToSvgMarkup(layoutJianpu(mapped, 920));
+    const svg = layoutToSvgMarkup(
+      layoutJianpu(mapped, 960, { measureNumberMode }),
+      { background: "none" },
+    );
     await exportPng(svg, `${baseName}.png`);
   };
 
   const doExportPdf = async () => {
     if (!mapped) return;
-    const svg = layoutToSvgMarkup(layoutJianpu(mapped, 920));
+    const svg = layoutToSvgMarkup(
+      layoutJianpu(mapped, 960, { measureNumberMode }),
+      { background: "none" },
+    );
     await exportPdf(svg, `${baseName}.pdf`);
   };
 
@@ -173,6 +190,8 @@ export default function App() {
         parts={(score?.parts ?? []).map((p) => ({ id: p.id, name: p.name }))}
         partId={part?.id ?? ""}
         onPart={setPartId}
+        measureNumberMode={measureNumberMode}
+        onMeasureNumberMode={setMeasureNumberMode}
         canExport={!!mapped}
         onExportPng={() => void doExportPng()}
         onExportPdf={() => void doExportPdf()}
@@ -186,7 +205,12 @@ export default function App() {
         </ul>
       ) : null}
 
-      <Preview lang={lang} score={mapped} svgRef={previewRef} />
+      <Preview
+        lang={lang}
+        score={mapped}
+        measureNumberMode={measureNumberMode}
+        svgRef={previewRef}
+      />
 
       <footer className="footer">
         <span>Client-side only · 纯前端本地转换</span>

@@ -16,6 +16,10 @@ export type MessageKey =
   | "octaveDown"
   | "octaveReset"
   | "part"
+  | "measureNumbers"
+  | "measureNumOff"
+  | "measureNumLineStart"
+  | "measureNumAll"
   | "exportPng"
   | "exportPdf"
   | "language"
@@ -53,6 +57,10 @@ const zh: Record<MessageKey, string> = {
   octaveDown: "降低",
   octaveReset: "复位",
   part: "声部",
+  measureNumbers: "小节号",
+  measureNumOff: "不显示",
+  measureNumLineStart: "仅行首",
+  measureNumAll: "每小节",
   exportPng: "导出 PNG",
   exportPdf: "导出 PDF",
   language: "语言",
@@ -94,6 +102,10 @@ const en: Record<MessageKey, string> = {
   octaveDown: "Down",
   octaveReset: "Reset",
   part: "Part",
+  measureNumbers: "Bar #",
+  measureNumOff: "Off",
+  measureNumLineStart: "Line start",
+  measureNumAll: "Every bar",
   exportPng: "Export PNG",
   exportPdf: "Export PDF",
   language: "Language",

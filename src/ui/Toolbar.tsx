@@ -1,5 +1,6 @@
 import type { KeySelection, SolfegeMode } from "../ir/types";
 import { COMMON_KEYS, keyEquals, keyLabel } from "../ir/key";
+import type { MeasureNumberMode } from "../jianpu/layout";
 import type { Lang } from "../i18n";
 import { t } from "../i18n";
 
@@ -20,6 +21,8 @@ type Props = {
   parts: PartOption[];
   partId: string;
   onPart: (id: string) => void;
+  measureNumberMode: MeasureNumberMode;
+  onMeasureNumberMode: (m: MeasureNumberMode) => void;
   canExport: boolean;
   onExportPng: () => void;
   onExportPdf: () => void;
@@ -43,6 +46,8 @@ export function Toolbar({
   parts,
   partId,
   onPart,
+  measureNumberMode,
+  onMeasureNumberMode,
   canExport,
   onExportPng,
   onExportPdf,
@@ -146,6 +151,23 @@ export function Toolbar({
           </select>
         </div>
       ) : null}
+
+      <div className="toolbar-group">
+        <label className="toolbar-label" htmlFor="measure-num-mode">
+          {t(lang, "measureNumbers")}
+        </label>
+        <select
+          id="measure-num-mode"
+          value={measureNumberMode}
+          onChange={(e) =>
+            onMeasureNumberMode(e.target.value as MeasureNumberMode)
+          }
+        >
+          <option value="off">{t(lang, "measureNumOff")}</option>
+          <option value="lineStart">{t(lang, "measureNumLineStart")}</option>
+          <option value="all">{t(lang, "measureNumAll")}</option>
+        </select>
+      </div>
 
       <div className="toolbar-group grow-end">
         <button type="button" disabled={!canExport} onClick={onExportPng}>
